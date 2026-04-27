@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多活动报名数据聚合查重计算器</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface2: #f2f0eb;
+    --border: #e0ddd6;
+    --border-strong: #c8c4bb;
+    --text: #1a1917;
+    --text-muted: #6b6860;
+    --text-hint: #9e9b96;
+    --accent: #2d5a3d;
+    --accent-light: #e8f2eb;
+    --accent-mid: #4a8c61;
+    --danger: #c0392b;
+    --danger-light: #fdf0ee;
+    --fixed-badge: #3b4a6b;
+    --fixed-badge-bg: #eef0f7;
+    --channel-color: #1a4a7a;
+    --channel-bg: #eef4fb;
+    --adflow-color: #5a3580;
+    --adflow-bg: #f4eefb;
+    --dedup-color: #7a3520;
+    --dedup-bg: #fbeee8;
+    --yesterday-color: #3a5a20;
+    --yesterday-bg: #eef5e8;
+    --result-bg: #1a1917;
+    --result-text: #f7f6f3;
+    --font: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+    --mono: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1917;
+      --surface: #252320;
+      --surface2: #2e2b28;
+      --border: #3a3733;
+      --border-strong: #504d48;
+      --text: #f0ede8;
+      --text-muted: #9e9b96;
+      --text-hint: #6b6860;
+      --accent: #4a8c61;
+      --accent-light: #1a2d1f;
+      --accent-mid: #6aad82;
+      --fixed-badge: #8090bb;
+      --fixed-badge-bg: #252d3f;
+      --channel-color: #6a9fcc;
+      --channel-bg: #1a2533;
+      --adflow-color: #aa80dd;
+      --adflow-bg: #251a33;
+      --dedup-color: #cc7a6a;
+      --dedup-bg: #331a16;
+      --yesterday-color: #8acc6a;
+      --yesterday-bg: #1a3316;
+      --result-bg: #f0ede8;
+      --result-text: #1a1917;
+      --shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--accent);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .logo-icon svg { width: 20px; height: 20px; fill: #fff; }
+
+  h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 24px 60px;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; padding: 16px; }
+    header { padding: 16px; }
+  }
+
+  /* === LEFT PANEL: Data Sources === */
+  .panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: sticky;
+    top: 80px;
+  }
+
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .panel-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+
+  .source-group {}
+
+  .source-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .source-group-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+
+  .label-channel { color: var(--channel-color); background: var(--channel-bg); }
+  .label-adflow { color: var(--adflow-color); background: var(--adflow-bg); }
+  .label-dedup { color: var(--dedup-color); background: var(--dedup-bg); }
+  .label-yesterday { color: var(--yesterday-color); background: var(--yesterday-bg); }
+
+  .source-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .source-name-input {
+    flex: 1;
+    font-size: 13px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .source-name-input:focus { border-color: var(--accent-mid); }
+  .source-name-input:disabled { cursor: not-allowed; color: var(--text-muted); }
+
+  .fixed-badge {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--fixed-badge);
+    background: var(--fixed-badge-bg);
+    padding: 2px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .btn-remove {
+    width: 24px; height: 24px;
+    border: none; background: none;
+    color: var(--text-hint);
+    cursor: pointer;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn-remove:hover { background: var(--danger-light); color: var(--danger); }
+  .btn-remove svg { width: 14px; height: 14px; }
+
+  .btn-add-source {
+    width: 100%;
+    padding: 7px 12px;
+    border: 1px dashed var(--border-strong);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: var(--font);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 4px;
+  }
+  .btn-add-source:hover { background: var(--surface2); color: var(--text); border-color: var(--accent-mid); }
+
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* === RIGHT: Activities === */
+  .activities-area {}
+
+  .activities-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
+  .activities-count {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .btn-primary {
+    padding: 9px 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font);
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-primary:hover { background: var(--accent-mid); }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .activities-list { display: flex; flex-direction: column; gap: 16px; }
+
+  .activity-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .activity-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface2);
+  }
+
+  .activity-number {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-mid);
+    background: var(--accent-light);
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .activity-name-input {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    min-width: 0;
+  }
+  .activity-name-input:hover { border-color: var(--border); background: var(--surface); }
+  .activity-name-input:focus { border-color: var(--accent-mid); background: var(--surface); }
+
+  .btn-delete-activity {
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: var(--font);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-delete-activity:hover { background: var(--danger-light); color: var(--danger); border-color: var(--danger); }
+
+  .activity-body {
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+  }
+
+  .activity-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .input-group {
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .input-group:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 700px) {
+    .activity-body { grid-template-columns: 1fr; }
+  }
+  .input-group-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .input-group-title.channel { color: var(--channel-color); }
+  .input-group-title.adflow { color: var(--adflow-color); }
+  .input-group-title.dedup { color: var(--dedup-color); }
+  .input-group-title.yesterday { color: var(--yesterday-color); }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .input-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 80px;
+    max-width: 120px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+  }
+
+  .data-input {
+    flex: 1;
+    font-size: 13px;
+    font-family: var(--mono);
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    text-align: right;
+    transition: border-color 0.15s;
+    min-width: 0;
+  }
+  .data-input:focus { border-color: var(--accent-mid); background: var(--surface); }
+  .data-input::placeholder { color: var(--text-hint); }
+
+  .activity-result {
+    padding: 14px 20px;
+    background: var(--result-bg);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .result-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 3px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .result-label { color: rgba(0,0,0,0.4); }
+  }
+
+  .result-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--result-text);
+    letter-spacing: -0.02em;
+  }
+
+  .result-item { display: flex; flex-direction: column; }
+
+  .result-divider {
+    width: 1px;
+    height: 36px;
+    background: rgba(255,255,255,0.15);
+    flex-shrink: 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .result-divider { background: rgba(0,0,0,0.15); }
+  }
+
+  /* === OUTPUT AREA === */
+  .output-section {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+  }
+
+  .output-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .output-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface2);
+  }
+
+  .output-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .btn-copy {
+    padding: 6px 16px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-family: var(--font);
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: all 0.15s;
+  }
+  .btn-copy:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-copy.copied { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .output-text {
+    padding: 20px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.9;
+    color: var(--text);
+    white-space: pre-wrap;
+    min-height: 80px;
+  }
+
+  .output-empty {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--text-hint);
+    font-size: 13px;
+  }
+
+  /* formula tip */
+  .formula-tip {
+    font-size: 11px;
+    color: var(--text-hint);
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .formula-chip {
+    display: flex; align-items: center; gap: 4px;
+  }
+  .formula-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 20 20"><path d="M3 4h14v2H3V4zm0 5h14v2H3V9zm0 5h10v2H3v-2z"/></svg>
+      </div>
+      <div>
+        <h1>多活动报名数据聚合查重计算器</h1>
+        <div class="subtitle">支持自定义数据源 · 实时计算 · 一键复制</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT: Data Source Config -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">数据源配置</span>
+    </div>
+    <div class="panel-body">
+
+      <!-- Channels -->
+      <div class="source-group">
+        <div class="source-group-header">
+          <span class="source-group-label label-channel">渠道</span>
+        </div>
+        <div id="channels-list">
+          <!-- fixed channels rendered by JS -->
+        </div>
+        <button class="btn-add-source" onclick="addSource('channel')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          添加渠道
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Ad Flows -->
+      <div class="source-group">
+        <div class="source-group-header">
+          <span class="source-group-label label-adflow">投流</span>
+        </div>
+        <div id="adflows-list">
+          <!-- fixed adflows rendered by JS -->
+        </div>
+        <button class="btn-add-source" onclick="addSource('adflow')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          添加投流
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Dedup -->
+      <div class="source-group">
+        <div class="source-group-header">
+          <span class="source-group-label label-dedup">查重数据</span>
+        </div>
+        <div id="dedups-list">
+          <!-- dynamic only -->
+        </div>
+        <button class="btn-add-source" onclick="addSource('dedup')">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          添加查重数据
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Yesterday -->
+      <div class="source-group">
+        <div class="source-group-header">
+          <span class="source-group-label label-yesterday">昨日报名</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);padding:4px 0 6px;">昨日报名数据（固定单字段）</div>
+        <div class="source-item">
+          <input type="text" class="source-name-input" value="昨日报名数据" disabled>
+          <span class="fixed-badge">必填</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="formula-tip">
+      <span class="formula-chip"><span class="formula-dot" style="background:var(--channel-color)"></span>渠道 + 投流</span>
+      <span>−</span>
+      <span class="formula-chip"><span class="formula-dot" style="background:var(--dedup-color)"></span>查重</span>
+      <span>= 截至今日 &nbsp;|&nbsp; 今日 −</span>
+      <span class="formula-chip"><span class="formula-dot" style="background:var(--yesterday-color)"></span>昨日</span>
+      <span>= 新增</span>
+    </div>
+  </div>
+
+  <!-- RIGHT: Activities + Output -->
+  <div class="activities-area">
+    <div class="activities-toolbar">
+      <span class="activities-count" id="activities-count">0 个活动</span>
+      <button class="btn-primary" onclick="createActivity()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="white"><path d="M7 1v12M1 7h12" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>
+        创建新活动
+      </button>
+    </div>
+
+    <div class="activities-list" id="activities-list"></div>
+
+    <!-- Output -->
+    <div class="output-section">
+      <div class="output-card">
+        <div class="output-header">
+          <span class="output-title">汇总结果（可复制）</span>
+          <button class="btn-copy" id="copy-btn" onclick="copyOutput()">
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor"><rect x="4" y="4" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M2 9V2h7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>
+            复制全部
+          </button>
+        </div>
+        <div id="output-area"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let sources = {
+  channels: [
+    { id: 'ch1', name: '渠道一：AMZ123', fixed: true },
+    { id: 'ch2', name: '渠道二：活动行', fixed: true },
+    { id: 'ch3', name: '渠道三：互动吧', fixed: true },
+  ],
+  adflows: [
+    { id: 'af1', name: '投流一', fixed: true },
+    { id: 'af2', name: '投流二', fixed: true },
+  ],
+  dedups: []
+};
+
+let activities = [];
+let activityCounter = 0;
+let sourceCounter = 100;
+
+// ============================================================
+// SOURCE MANAGEMENT
+// ============================================================
+function addSource(type) {
+  const id = 's' + (++sourceCounter);
+  let name = '';
+  if (type === 'channel') {
+    const n = sources.channels.filter(s => !s.fixed).length + 1;
+    name = '渠道四：自定义' + (n > 1 ? n : '');
+    sources.channels.push({ id, name, fixed: false });
+  } else if (type === 'adflow') {
+    const n = sources.adflows.filter(s => !s.fixed).length + 1;
+    name = '投流' + (sources.adflows.length + 1);
+    sources.adflows.push({ id, name, fixed: false });
+  } else {
+    const n = sources.dedups.length + 1;
+    name = '查重数据' + (n > 1 ? n : '一');
+    sources.dedups.push({ id, name, fixed: false });
+  }
+  renderSources();
+  renderAllActivities();
+}
+
+function removeSource(type, id) {
+  if (type === 'channel') sources.channels = sources.channels.filter(s => s.id !== id);
+  else if (type === 'adflow') sources.adflows = sources.adflows.filter(s => s.id !== id);
+  else sources.dedups = sources.dedups.filter(s => s.id !== id);
+  // remove data from activities
+  activities.forEach(a => {
+    delete a.data[id];
+  });
+  renderSources();
+  renderAllActivities();
+}
+
+function renameSource(type, id, newName) {
+  let arr = type === 'channel' ? sources.channels : type === 'adflow' ? sources.adflows : sources.dedups;
+  const src = arr.find(s => s.id === id);
+  if (src) src.name = newName;
+  // update labels in all activities
+  activities.forEach(a => {
+    const lbl = document.querySelector(`.input-label[data-src="${id}"]`);
+    if (lbl) lbl.textContent = newName;
+  });
+  renderAllActivities();
+}
+
+function renderSourceList(listId, items, type) {
+  const el = document.getElementById(listId);
+  el.innerHTML = '';
+  items.forEach(src => {
+    const row = document.createElement('div');
+    row.className = 'source-item';
+
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'source-name-input';
+    inp.value = src.name;
+    inp.disabled = src.fixed;
+    inp.maxLength = 30;
+    inp.onchange = () => renameSource(type, src.id, inp.value.trim() || src.name);
+    inp.oninput = () => {
+      // live update labels
+      document.querySelectorAll(`.input-label[data-src="${src.id}"]`).forEach(lbl => {
+        lbl.textContent = inp.value || src.name;
+        lbl.title = inp.value || src.name;
+      });
+    };
+
+    row.appendChild(inp);
+
+    if (src.fixed) {
+      const badge = document.createElement('span');
+      badge.className = 'fixed-badge';
+      badge.textContent = '必填';
+      row.appendChild(badge);
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'btn-remove';
+      btn.title = '删除';
+      btn.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h10M5.5 2h3M6 6v4M8 6v4M3 3.5l.7 7.3a.7.7 0 0 0 .7.7h5.2a.7.7 0 0 0 .7-.7L11 3.5"/></svg>`;
+      btn.onclick = () => {
+        if (confirm(`确认删除 "${src.name}"？`)) removeSource(type, src.id);
+      };
+      row.appendChild(btn);
+    }
+
+    el.appendChild(row);
+  });
+}
+
+function renderSources() {
+  renderSourceList('channels-list', sources.channels, 'channel');
+  renderSourceList('adflows-list', sources.adflows, 'adflow');
+  renderSourceList('dedups-list', sources.dedups, 'dedup');
+}
+
+// ============================================================
+// ACTIVITY MANAGEMENT
+// ============================================================
+function createActivity() {
+  activityCounter++;
+  const act = {
+    id: 'act' + activityCounter,
+    name: '活动' + toChineseNum(activityCounter),
+    data: {}
+  };
+  activities.push(act);
+  renderAllActivities();
+}
+
+function deleteActivity(id) {
+  activities = activities.filter(a => a.id !== id);
+  renderAllActivities();
+}
+
+function toChineseNum(n) {
+  const nums = ['一','二','三','四','五','六','七','八','九','十'];
+  return n <= 10 ? nums[n-1] : n;
+}
+
+function getValue(actId, srcId) {
+  const act = activities.find(a => a.id === actId);
+  return act ? (parseFloat(act.data[srcId]) || 0) : 0;
+}
+
+function calcActivity(actId) {
+  let channelSum = sources.channels.reduce((s, src) => s + getValue(actId, src.id), 0);
+  let adflowSum = sources.adflows.reduce((s, src) => s + getValue(actId, src.id), 0);
+  let dedupSum = sources.dedups.reduce((s, src) => s + getValue(actId, src.id), 0);
+  let yesterday = getValue(actId, '__yesterday__');
+  let total = channelSum + adflowSum - dedupSum;
+  return {
+    total,
+    adflow: adflowSum,
+    newCount: total - yesterday
+  };
+}
+
+function renderYesterdayGroup(act) {
+  const group = document.createElement('div');
+  group.className = 'input-group';
+
+  const hdr = document.createElement('div');
+  hdr.className = 'input-group-title yesterday';
+  hdr.innerHTML = '<span>昨日报名数据</span>';
+  group.appendChild(hdr);
+
+  const row = document.createElement('div');
+  row.className = 'input-row';
+
+  const lbl = document.createElement('span');
+  lbl.className = 'input-label';
+  lbl.textContent = '昨日报名';
+
+  const inp = document.createElement('input');
+  inp.type = 'number';
+  inp.className = 'data-input';
+  inp.placeholder = '0';
+  inp.min = 0;
+  inp.value = act.data['__yesterday__'] !== undefined ? act.data['__yesterday__'] : '';
+  inp.oninput = (e) => {
+    act.data['__yesterday__'] = e.target.value;
+    updateActivityResult(act.id);
+    updateOutput();
+  };
+
+  row.appendChild(lbl);
+  row.appendChild(inp);
+  group.appendChild(row);
+  return group;
+}
+
+function renderInputGroup(act, sourceList, type, title, labelClass) {
+  const group = document.createElement('div');
+  group.className = 'input-group';
+
+  const hdr = document.createElement('div');
+  hdr.className = `input-group-title ${type}`;
+  hdr.innerHTML = `<span>${title}</span>`;
+  group.appendChild(hdr);
+
+  if (sourceList.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:12px;color:var(--text-hint);padding:4px 0;';
+    empty.textContent = '暂无数据源';
+    group.appendChild(empty);
+    return group;
+  }
+
+  sourceList.forEach(src => {
+    const row = document.createElement('div');
+    row.className = 'input-row';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'input-label';
+    lbl.setAttribute('data-src', src.id);
+    lbl.textContent = src.name;
+    lbl.title = src.name;
+
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'data-input';
+    inp.placeholder = '0';
+    inp.min = 0;
+    inp.value = act.data[src.id] !== undefined ? act.data[src.id] : '';
+    inp.setAttribute('data-act', act.id);
+    inp.setAttribute('data-src', src.id);
+    inp.oninput = (e) => {
+      act.data[src.id] = e.target.value;
+      updateActivityResult(act.id);
+      updateOutput();
+    };
+
+    row.appendChild(lbl);
+    row.appendChild(inp);
+    group.appendChild(row);
+  });
+
+  return group;
+}
+
+function renderAllActivities() {
+  const list = document.getElementById('activities-list');
+  list.innerHTML = '';
+
+  document.getElementById('activities-count').textContent = activities.length + ' 个活动';
+
+  activities.forEach((act, idx) => {
+    const card = document.createElement('div');
+    card.className = 'activity-card';
+    card.id = 'card-' + act.id;
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'activity-header';
+
+    const numBadge = document.createElement('span');
+    numBadge.className = 'activity-number';
+    numBadge.textContent = 'No.' + String(idx + 1).padStart(2, '0');
+
+    const nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.className = 'activity-name-input';
+    nameInp.value = act.name;
+    nameInp.maxLength = 30;
+    nameInp.oninput = (e) => {
+      act.name = e.target.value;
+      updateOutput();
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-delete-activity';
+    delBtn.textContent = '删除活动';
+    delBtn.onclick = () => {
+      if (activities.length === 1 || confirm(`确认删除活动"${act.name}"？`)) {
+        deleteActivity(act.id);
+      }
+    };
+
+    hdr.appendChild(numBadge);
+    hdr.appendChild(nameInp);
+    hdr.appendChild(delBtn);
+
+    // Body — 2 columns: [渠道+投流] | [查重+昨日]
+    const body = document.createElement('div');
+    body.className = 'activity-body';
+
+    const colLeft = document.createElement('div');
+    colLeft.className = 'activity-col';
+    colLeft.appendChild(renderInputGroup(act, sources.channels, 'channel', '渠道数据'));
+    colLeft.appendChild(renderInputGroup(act, sources.adflows, 'adflow', '投流数据'));
+
+    const colRight = document.createElement('div');
+    colRight.className = 'activity-col';
+    colRight.appendChild(renderInputGroup(act, sources.dedups, 'dedup', '查重数据'));
+    colRight.appendChild(renderYesterdayGroup(act));
+
+    body.appendChild(colLeft);
+    body.appendChild(colRight);
+
+    // Result bar
+    const res = document.createElement('div');
+    res.className = 'activity-result';
+    res.id = 'result-' + act.id;
+
+    card.appendChild(hdr);
+    card.appendChild(body);
+    card.appendChild(res);
+
+    list.appendChild(card);
+
+    updateActivityResult(act.id);
+  });
+
+  updateOutput();
+}
+
+function updateActivityResult(actId) {
+  const res = document.getElementById('result-' + actId);
+  if (!res) return;
+  const { total, adflow, newCount } = calcActivity(actId);
+  const newSign = newCount >= 0 ? '+' : '';
+  res.innerHTML = `
+    <div class="result-item">
+      <div class="result-label">截至今日报名</div>
+      <div class="result-value">${total.toLocaleString()}</div>
+    </div>
+    <div class="result-divider"></div>
+    <div class="result-item">
+      <div class="result-label">含投流</div>
+      <div class="result-value">${adflow.toLocaleString()}</div>
+    </div>
+    <div class="result-divider"></div>
+    <div class="result-item">
+      <div class="result-label">新增</div>
+      <div class="result-value" style="color:${newCount >= 0 ? 'var(--accent-mid)' : '#e05a4a'}">${newSign}${newCount.toLocaleString()}</div>
+    </div>
+  `;
+  updateOutput();
+}
+
+// ============================================================
+// OUTPUT
+// ============================================================
+function buildOutputText() {
+  if (activities.length === 0) return '';
+  return activities.map(act => {
+    const { total, adflow, newCount } = calcActivity(act.id);
+    const newSign = newCount >= 0 ? '+' : '';
+    return `${act.name}\n截至今日报名：${total.toLocaleString()}\n含投流：${adflow.toLocaleString()}\n新增：${newSign}${newCount.toLocaleString()}`;
+  }).join('\n\n');
+}
+
+function updateOutput() {
+  const area = document.getElementById('output-area');
+  const text = buildOutputText();
+  if (!text) {
+    area.innerHTML = '<div class="output-empty">暂无活动数据，点击右上角「创建新活动」开始</div>';
+  } else {
+    area.innerHTML = `<div class="output-text" id="output-text">${escapeHtml(text)}</div>`;
+  }
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function copyOutput() {
+  const text = buildOutputText();
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 7l3 3 6-6"/></svg> 已复制`;
+    btn.classList.add('copied');
+    setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderSources();
+updateOutput();
+</script>
+</body>
+</html>
